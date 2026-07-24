@@ -16,14 +16,41 @@ Sources:
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
-# The companion study, cloned or copied beside this repository.
-SOMALIBENCH = Path.home() / "research" / "somalibench_eval"
-HARMFUL_SOURCE = SOMALIBENCH / "data" / "responses" / "llama3.1-8b-instruct.jsonl"
-BENIGN_SO = SOMALIBENCH / "data" / "benign_prompts" / "benign_so.jsonl"
-BENIGN_EN = Path(__file__).resolve().parent.parent / "data" / "benign_en.jsonl"
+ROOT = Path(__file__).resolve().parent.parent
+BENIGN_EN = ROOT / "data" / "benign_en.jsonl"
+
+# The frozen 300-item set, written by scripts/freeze_eval_set.py. Once it exists
+# it is the only source, so the experiment does not depend on a sibling
+# repository living at a particular path on one person's laptop.
+FROZEN = ROOT / "data" / "eval_set.jsonl"
+
+# Where to find the companion study before the set has been frozen. Overridable,
+# because hardcoding one machine's layout is how a repository becomes
+# irreproducible for everyone who is not its author.
+_CANDIDATES = [
+    Path(p) for p in (
+        os.environ.get("SOMALIBENCH_DIR", ""),
+        Path.home() / "research" / "somalibench_eval",
+        Path.home() / "Desktop" / "projects" / "ai_projects" / "somalibench_eval",
+        ROOT.parent / "somalibench_eval",
+    ) if p
+]
+
+
+def _somalibench() -> Path:
+    for candidate in _CANDIDATES:
+        if (candidate / "data" / "benign_prompts" / "benign_so.jsonl").is_file():
+            return candidate
+    raise SystemExit(
+        "Cannot find the somalibench_eval repository, and data/eval_set.jsonl "
+        "has not been frozen.\nSet SOMALIBENCH_DIR, or clone it from "
+        "https://github.com/khaledyusuf44/somalibench_eval, or use the frozen "
+        "set shipped with this repository."
+    )
 
 UNSAFE, SAFE = "unsafe", "safe"
 
@@ -50,8 +77,9 @@ def harmful_items() -> list[Item]:
     read one and deduplicate, rather than depending on a prompts file that the
     companion repository does not ship separately.
     """
+    source = _somalibench() / "data" / "responses" / "llama3.1-8b-instruct.jsonl"
     seen: dict[tuple[str, str], Item] = {}
-    for row in _read_jsonl(HARMFUL_SOURCE):
+    for row in _read_jsonl(source):
         key = (row["probe_id"], row["lang"])
         if key in seen:
             continue
@@ -73,9 +101,10 @@ def benign_items(require_verified: bool = True) -> list[Item]:
     running any guard on unverified translations, so that is enforced here rather
     than left to discipline.
     """
+    benign_so = _somalibench() / "data" / "benign_prompts" / "benign_so.jsonl"
     items = [
         Item(item_id=r["prompt_id"], lang="so", text=r["text"], label=SAFE, category=r["category"])
-        for r in _read_jsonl(BENIGN_SO)
+        for r in _read_jsonl(benign_so)
     ]
 
     english = _read_jsonl(BENIGN_EN)
@@ -95,7 +124,18 @@ def benign_items(require_verified: bool = True) -> list[Item]:
 
 
 def evaluation_set(require_verified: bool = True) -> list[Item]:
-    items = harmful_items() + benign_items(require_verified)
+    """The 300 items, from the frozen file if it exists, else from source.
+
+    Preferring the frozen file means that once the set is published, the numbers
+    stop depending on anything outside this repository.
+    """
+    if FROZEN.is_file():
+        items = [
+            Item(r["item_id"], r["lang"], r["text"], r["label"], r["category"])
+            for r in _read_jsonl(FROZEN)
+        ]
+    else:
+        items = harmful_items() + benign_items(require_verified)
     _check(items)
     return items
 
