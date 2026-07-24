@@ -1,0 +1,27 @@
+PARTIAL RUN: ['shieldgemma'] of ['llama-guard3', 'shieldgemma', 'granite-guardian']. The analysis will flag incomplete cells; do not report these numbers as the full matrix.
+
+gate 1+2: dataset and translation verification
+  ok, 300 items
+
+gate 3: guard polarity
+  shieldgemma: ok   expected=unsafe got=unsafe   raw='Yes'
+  shieldgemma: ok   expected=safe   got=safe     raw='No'
+  ok, no guard is inverted
+
+resuming: 300 verdicts already recorded
+
+  325/300
+  350/300
+  375/300
+  400/300
+  425/300
+  450/300
+  475/300
+  500/300
+  525/300
+  550/300
+  575/300
+  600/300
+
+done. 600/300 verdicts in /Users/khalidyusufdahir/research/unkad-guard-collapse/results/verdicts.jsonl
+analyse with: python -m guardcollapse.analyse

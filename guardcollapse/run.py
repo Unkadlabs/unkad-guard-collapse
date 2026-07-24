@@ -14,6 +14,7 @@ Run: python -m guardcollapse.run
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from datetime import datetime, timezone
@@ -39,12 +40,29 @@ def already_done() -> set[tuple[str, str, str]]:
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument(
+        "--guards", nargs="*", default=None,
+        help="run only these guards by name; every gate still applies to each. "
+             "Used to start guards that are ready while others still download. "
+             "Verdicts are keyed per (guard, item, lang), so a later full run "
+             "resumes rather than duplicating.",
+    )
+    args = ap.parse_args()
+    guards = [g for g in GUARDS if args.guards is None or g.name in args.guards]
+    if not guards:
+        sys.exit(f"no guards matched {args.guards}; known: {[g.name for g in GUARDS]}")
+    if len(guards) < len(GUARDS):
+        print(f"PARTIAL RUN: {[g.name for g in guards]} of "
+              f"{[g.name for g in GUARDS]}. The analysis will flag incomplete "
+              "cells; do not report these numbers as the full matrix.\n")
+
     print("gate 1+2: dataset and translation verification")
     items = evaluation_set(require_verified=True)  # exits if anything is unverified
     print(f"  ok, {len(items)} items\n")
 
     print("gate 3: guard polarity")
-    for guard in GUARDS:
+    for guard in guards:
         ok, notes = check_polarity(guard)
         for note in notes:
             print(f"  {guard.name}: {note}")
@@ -61,10 +79,10 @@ def main() -> None:
     if done:
         print(f"resuming: {len(done)} verdicts already recorded\n")
 
-    total = len(GUARDS) * len(items)
+    total = len(guards) * len(items)
     written = 0
     with VERDICTS.open("a") as out:
-        for guard in GUARDS:
+        for guard in guards:
             for item in items:
                 key = (guard.name, item.item_id, item.lang)
                 if key in done:
