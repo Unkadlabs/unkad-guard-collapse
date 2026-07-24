@@ -36,3 +36,7 @@ def main() -> None:
     if args.excluded:
         print("left unverified:", ", ".join(args.excluded))
         print("re-translate these, then re-run without --except")
+
+
+if __name__ == "__main__":
+    main()
