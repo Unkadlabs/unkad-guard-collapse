@@ -4,7 +4,7 @@
 English and Somali, measured with a metric that can tell a working filter from a
 dead one.**
 
-By [Unkad Labs](https://unkad.com), a non-profit AI research laboratory in
+By [Unkad Labs](https://unkad.com), an independent Somali AI research lab in
 Mogadishu. Runs locally on quantised models through [Ollama](https://ollama.com),
 no GPU and no API keys.
 
